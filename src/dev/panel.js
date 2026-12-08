@@ -188,7 +188,7 @@ pan.querySelector("#dvRhAuto").onclick = () => { window.PG_DEV.rhAuto = !window.
   pan.querySelectorAll("[data-rhc]").forEach(b => b.onclick = () => { window.PG_DEV.rhCombo = +b.dataset.rhc; saveDev(); SFX.click(); reopen(); });
   pan.querySelectorAll("[data-rha]").forEach(b => b.onclick = () => { window.PG_DEV.rhAcc = +b.dataset.rha; saveDev(); SFX.click(); reopen(); });
   pan.querySelectorAll("[data-tg]").forEach(el => el.onclick = () => { const k = el.dataset.tg; window.PG_DEV[k] = !window.PG_DEV[k]; saveDev(); el.classList.toggle("on", window.PG_DEV[k]); SFX.click(); });
-  const TL = { 1: { a: 12, c: 11 }, 2: { a: 32, c: 31 }, 3: { a: 60, c: 60 } };
+  const TL = { 1: { a: 16, c: 15, e: 0.82, d: 1 }, 2: { a: 36, c: 35, e: 0.9, d: 2 }, 3: { a: 62, c: 61, e: 0.94, d: 4 } };
   pan.querySelectorAll("[data-snd]").forEach(b => b.onclick = () => { const k = b.dataset.snd;
     PG.pressAt = 0; if (k === "aClick") SFX.click(); else if (k === "aPick") SFX.pick(true); else if (k === "aUncheck") SFX.pick(false); else if (k === "aRight") SFX.right(1); else if (k === "aWrong") SFX.wrong(); else if (k === "aDunno") SFX.dunno();
     else if (k === "aClimb") Array.from({ length: 30 }, (_, i) => i + 1).forEach((n, i) => setTimeout(() => { SFX.right(n); if (n >= 3) SFX.combo(n); }, i * 420));
@@ -233,7 +233,7 @@ pan.querySelector("#dvRhAuto").onclick = () => { window.PG_DEV.rhAuto = !window.
   pan.querySelector("#dvAchAll").onclick = () => { const o = PG.achState(); PG.ACH.forEach(a => { if (!o[a[0]]) o[a[0]] = Date.now(); }); SFX.ach(); setAch(o); msg(TT("已全部解锁", "All unlocked")); };
   pan.querySelector("#dvAchNone").onclick = () => { SFX.click(); setAch({}); };
   pan.querySelector("#dvAchPage").onclick = () => { close(); PG.achPage(); };
-  const light = gs => { gs.forEach(g => { mastery[g.id] = { a: 20, c: 19, t: Date.now() }; }); save(); };
+  const light = gs => { gs.forEach(g => { mastery[g.id] = { a: 16, c: 15, e: 0.82, d: 1, t: Date.now() }; }); save(); };
   pan.querySelectorAll("[data-sh]").forEach(b => b.onclick = () => {
     const v = b.dataset.sh;
     if (v === "none") G.forEach(g => { delete mastery[g.id]; });

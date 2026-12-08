@@ -2,7 +2,7 @@
 import { PG, reg } from "../core/registry.js";
 import { $, esc } from "../core/utils.js";
 import { cfg, save } from "../core/state.js";
-import { AU, ensureAudio } from "./engine.js";
+import { AU, audioMode, ensureAudio } from "./engine.js";
 import { FEATURED, TRACKS, TRACK_GROUPS } from "./tracks.js";
 
 reg({ trackGroupsHTML: () => trackGroupsHTML, trackOut: () => trackOut, nextTrackIdx: () => nextTrackIdx, sched: () => sched, startMusic: () => startMusic, stopMusic: () => stopMusic, setTrack: () => setTrack, musicUI: () => musicUI });
@@ -55,12 +55,12 @@ export function startMusic() {
   if (AU.timer) clearInterval(AU.timer);
   AU.step = 0; AU.next = AU.ctx.currentTime + 0.1; AU.trackT0 = AU.next;
   AU.timer = setInterval(sched, 100); sched();
-  AU.playing = true; musicUI();
+  AU.playing = true; audioMode(); musicUI();
 }
 export function stopMusic() {
   if (AU.timer) clearInterval(AU.timer); AU.timer = null; AU.playing = false;
   if (AU.ctx) AU.music.gain.setTargetAtTime(0, AU.ctx.currentTime, 0.12);
-  musicUI();
+  audioMode(); musicUI();
 }
 export function setTrack(i) { cfg.track = (i + TRACKS.length) % TRACKS.length; save(); if (AU.playing) startMusic(); musicUI(); }
 export function musicUI() {

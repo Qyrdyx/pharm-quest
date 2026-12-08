@@ -1,12 +1,12 @@
 /* 药理闯关 · 音频生命周期：首次触摸解锁、切后台挂起、回前台恢复 */
 import { PG, reg } from "../core/registry.js";
-import { AU, ensureAudio, wakeAudio } from "./engine.js";
+import { AU, audioMode, ensureAudio, wakeAudio } from "./engine.js";
 
 reg({ unlockIOS: () => unlockIOS });
 
 // 第一次按下页面任何地方就启动音频引擎，避免第一个音效要等引擎启动
 addEventListener("pointerdown", () => ensureAudio(), { once: true, capture: true });
-try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+audioMode();   // 一开始是 ambient：不打断别的 App 正在放的音乐
 /* iOS 要在“抬起手指”这类手势里才肯真正启动声音：播一段静音唤醒 */
 export const unlockIOS = () => {
   if (!ensureAudio()) return;

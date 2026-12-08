@@ -1,13 +1,13 @@
 /* 药理闯关 · 成就与收集
  * 成就：每局结算（pgResult）和回首页时检查，新解锁的在右上角弹出提示；存在 pg_ach { id: 解锁时间 }，计数器在 pg_achCnt，打卡日期在 pg_days（都进完整备份）
- * 收集：某个药物组练过 10 题以上、掌握度达到 80%，就点亮成一张“闪卡”；点亮后 7 天没练光泽变淡、14 天氧化发暗（档位不收回），再练就重新擦亮
+ * 收集：某个药物组练够 15 题、熟练度 80%，就点亮成一张“闪卡”；点亮后 7 天没练光泽变淡、14 天氧化发暗（档位不收回），再练就重新擦亮
  * 打卡：每周（周一到周日）可以休息 3 天不算断签（连着最多 3 天）；首页可以钉 3 个正在追的成就、选一张展示卡 */
 import { PG, reg } from "../core/registry.js";
 import { $, TT, esc } from "../core/utils.js";
 import { LS } from "../core/storage.js";
 import { DR, G, P } from "../data/index.js";
 import { packs } from "../data/packs.js";
-import { cfg, dstat, mastery, masteryOf, mwrong, stats, wrong } from "../core/state.js";
+import { UP, cfg, dstat, mastery, masteryOf, mrec, mwrong, stats, wrong } from "../core/state.js";
 import { SFX } from "../music/sfx.js";
 import { main, show } from "../ui/screen.js";
 import { userSongs } from "../music/usersongs.js";
@@ -16,9 +16,10 @@ reg({ achHomeStrip: () => achHomeStrip, bindAchStrip: () => bindAchStrip, fadeOf
 Object.assign(PG, { achPage });   // 页面跳转函数：core/nav.js 会包一层，记录返回路径
 
 /* ---------- 收集 ---------- */
-/* 闪卡分三档：银闪（练过 10 题、掌握度 80%）→ 金闪（30 题、90%）→ 幻彩闪（50 题、95%） */
-export const SHINY = [[10, 0.8, "银闪", "Silver"], [30, 0.9, "金闪", "Gold"], [50, 0.95, "幻彩闪", "Iridescent"]];
-export const shinyTier = g => { const a = mastery[g.id]?.a || 0, m = masteryOf(g.id) ?? 0; let t = 0; SHINY.forEach((s, i) => { if (a >= s[0] && m >= s[1]) t = i + 1; }); return t; };
+/* 闪卡分三档：[计入题数, 熟练度, 名称, 英文, 练过天数]。档位只升不降（mastery.b 记最高档）
+   银闪（15 题、80%）→ 金闪（35 题、88%、分 2 天）→ 幻彩闪（60 题、92%、分 4 天） */
+export const SHINY = [[15, 0.8, "银闪", "Silver", 1], [35, 0.88, "金闪", "Gold", 2], [60, 0.92, "幻彩闪", "Iridescent", 4]];
+export const shinyTier = g => { const st = mrec(g.id); if (!st) return 0; const a = st.a || 0, d = st.d || 0, m = masteryOf(g.id) ?? 0; let t = 0; SHINY.forEach((s, i) => { if (a >= s[0] && m >= s[1] && d >= s[4]) t = i + 1; }); if (t > (st.b || 0)) st.b = t; return Math.max(t, st.b || 0); };
 export const isShiny = g => shinyTier(g) > 0;
 /* ---------- 闪卡褪色 ----------
  * 依据：遗忘曲线 / 间隔重复——学会的东西隔一段时间不复习就会忘。闪卡点亮后 7 天没练光泽变淡、14 天氧化发暗（“待擦亮”），
@@ -31,12 +32,12 @@ export const tarnished = (gs = G) => gs.filter(g => fadeOf(g) === 2);
 /* 记下每张闪卡现在的褪色程度；练完一局后对比，从褪色变回光亮的就播“重新擦亮” */
 export function fadeSync() { const o = {}; G.forEach(g => { const f = fadeOf(g); if (f) o[g.id] = f; }); LS.set("fadeSeen", o); }
 setTimeout(() => { try { fadeSync(); } catch (e) {} }, 0);
-/* 离下一档还差多少（目标梯度：看得见终点，人会更愿意加把劲）：假设接下来都答对，最少还要答对几题（同时满足题数和掌握度） */
+/* 离下一档还差多少（目标梯度：看得见终点，人会更愿意加把劲）：假设接下来都答对，最少还要答对几题、还要再练几天 */
 export function nextTier(g) {
   const t = shinyTier(g); if (t >= SHINY.length) return null;
-  const [A, M] = SHINY[t], st = mastery[g.id] || {}, a = st.a || 0, c = st.c || 0, m = masteryOf(g.id) ?? 0;
-  const byM = Math.max(0, Math.ceil((M * (a + 2) - (c + 1)) / (1 - M) - 1e-9));
-  return { t: t + 1, k: Math.max(A - a, byM, 1), p: Math.max(0, Math.min(1, a / A, m / M)) };
+  const [A, M, , , D] = SHINY[t], st = mrec(g.id) || {}, a = st.a || 0, d = st.d || 0, m = masteryOf(g.id) ?? 0;
+  const byM = m >= M ? 0 : Math.ceil(Math.log((1 - M) / (1 - m)) / Math.log(1 - UP) - 1e-9);
+  return { t: t + 1, k: Math.max(A - a, byM, 1), days: Math.max(0, D - d), p: Math.max(0, Math.min(1, a / A, m / M, d / D)) };
 }
 /* 镭射卡：底卡 + 镭射层（随指针换色）+ 跟着指针的高光；--mx/--my 由 bindHolo 设置。
    幻彩卡另加章节类名（换暗光颜色）和 --emb：用这一章的图标画成细线大图腾，彩虹只沿着它显现 */
@@ -333,13 +334,13 @@ export function achPage(tab = "ach") {
   const close = ACH.filter(a => !got[a[0]] && !(a[8] && a[8].hidden)).map(a => { try { const e = evalOne(a, c); return e.goal && e.cur > 0 ? [a, e.cur / e.goal] : null; } catch (er) { return null; } }).filter(Boolean).sort((x, y) => y[1] - x[1]).slice(0, 3).map(x => x[0]);
   const gcard = g => { const st = mastery[g.id] || {}, a = st.a || 0, t = shinyTier(g), f = t ? fadeOf(g) : 0, nx = a ? nextTier(g) : null, star = t && (LS.get("showcase", null) === g.id);
     const extra = `${f ? `<span class="col-idle">${TT(`${idleDays(g)} 天没练`, `${idleDays(g)} days idle`)}</span>` : ""}
-      ${nx ? `<span class="col-nx"><i style="width:${Math.round(nx.p * 100)}%"></i></span><span class="col-nt">${TT(`再连对 ${nx.k} 题 → ${SHINY[nx.t - 1][2]}`, `${nx.k} more right → ${SHINY[nx.t - 1][3]}`)}</span>` : ""}
+      ${nx ? `<span class="col-nx"><i style="width:${Math.round(nx.p * 100)}%"></i></span><span class="col-nt">${(nx.days ? TT(`再练 ${nx.days} 天 · 答对 ${nx.k} 题 → ${SHINY[nx.t - 1][2]}`, `${nx.days} more day${nx.days > 1 ? "s" : ""} · ${nx.k} right → ${SHINY[nx.t - 1][3]}`) : TT(`再答对 ${nx.k} 题 → ${SHINY[nx.t - 1][2]}`, `${nx.k} more right → ${SHINY[nx.t - 1][3]}`))}</span>` : ""}
       ${t ? `<button class="col-star${star ? " on" : ""}" data-star="${g.id}" title="${TT("设为首页展示卡", "Show on the home page")}">★</button>` : ""}`;
     return flipCard(g, holoCard(g, cardFront(g, { extra })), `title="${esc(TT("点一下翻面看要点", "Tap to see the key points"))}"`); };
   const BADGE = [null, [TT("银章", "Silver"), "#c7d2dc"], [TT("金章", "Gold"), "#f4bf4f"], [TT("幻彩章", "Iridescent"), "#c9b8ff"]];
   const chapters = P.chapters.map(ch => ({ ch, gs: G.filter(g => g.ch === ch[0]) })).filter(x => x.gs.length);
   show(`<div class="sel-head"><div><div class="eyebrow">${TT("成就与收集", "Achievements & collection")}</div><h2 style="font-size:28px">${tab === "ach" ? TT("成就", "Achievements") : TT("闪卡收集", "Shiny card collection")}</h2>
-      <p style="color:var(--mute);margin:6px 0 0;max-width:66ch">${tab === "ach" ? TT("练得越多解锁越多：连击、满分、打卡、全图鉴……点 📌 可以把想追的成就钉到首页（最多 3 个）。", "Unlock more as you practise. Tap 📌 to pin up to 3 goals to the home page.") : TT("药物组练过 10 题、掌握度 80% 点亮银闪；30 题、90% 升级金闪；50 题、95% 升级幻彩闪。点亮后 7 天没练光泽变淡、14 天氧化发暗，再练这组就重新擦亮。一章全部点亮得章节徽章；点 ★ 设为首页展示卡。", "10 answers at 80% makes a group silver; 30 at 90% gold; 50 at 95% iridescent. Cards dull after 7 idle days and tarnish after 14 — practise the group to polish them. Light a whole chapter for its badge; tap ★ to show a card on the home page.")}</p></div>
+      <p style="color:var(--mute);margin:6px 0 0;max-width:66ch">${tab === "ach" ? TT("练得越多解锁越多：连击、满分、打卡、全图鉴……点 📌 可以把想追的成就钉到首页（最多 3 个）。", "Unlock more as you practise. Tap 📌 to pin up to 3 goals to the home page.") : TT("练够 15 题、熟练度 80% 点亮银闪；35 题、88%、分 2 天练升级金闪；60 题、92%、分 4 天练升级幻彩闪。每组每天最多计入 20 题；点亮的档位不会掉。点亮后 7 天没练光泽变淡、14 天氧化发暗，再练这组就重新擦亮。一章全部点亮得章节徽章；点 ★ 设为首页展示卡。", "15 answers at 80% make a group silver; 35 at 88% over 2 days gold; 60 at 92% over 4 days iridescent. Up to 20 answers per group count each day; tiers never drop. Cards dull after 7 idle days and tarnish after 14 — practise the group to polish them. Light a whole chapter for its badge; tap ★ to show a card on the home page.")}</p></div>
       <div class="tabs" role="tablist"><button class="tab" data-t="ach" aria-selected="${tab === "ach"}">${TT("成就", "Achievements")} ${n}/${ACH.length}</button><button class="tab" data-t="col" aria-selected="${tab === "col"}">${TT("闪卡", "Shiny cards")} ${sh}/${G.length}</button></div></div>
     ${tab === "ach" ? `<div class="ach-sum"><div><b>${n}</b><span>/ ${ACH.length} ${TT("个成就", "unlocked")}</span></div>
         <div class="ach-wk"><b>${c.streak}</b><span>${TT("天连续打卡", "day streak")}</span>${weekDots(wk)}<small>${TT(`本周 ${wk.n} / ${wk.goal} 天 · 每周可以休息 3 天不断签`, `This week ${wk.n} / ${wk.goal} days · up to 3 rest days a week won't break it`)}</small></div>

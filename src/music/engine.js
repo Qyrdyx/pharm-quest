@@ -2,11 +2,19 @@
 import { PG, reg } from "../core/registry.js";
 import { cfg } from "../core/state.js";
 
-reg({ AU: () => AU, pressAt: () => pressAt, wakeAudio: () => wakeAudio, rebuildAudio: () => rebuildAudio, ensureAudio: () => ensureAudio, mtof: () => mtof, voice: () => voice, noiseHit: () => noiseHit, kick: () => kick, snare: () => snare, hat: () => hat, pad: () => pad, bell: () => bell }, { pressAt: v => { pressAt = v; } });
+reg({ AU: () => AU, audioMode: () => audioMode, pressAt: () => pressAt, wakeAudio: () => wakeAudio, rebuildAudio: () => rebuildAudio, ensureAudio: () => ensureAudio, mtof: () => mtof, voice: () => voice, noiseHit: () => noiseHit, kick: () => kick, snare: () => snare, hat: () => hat, pad: () => pad, bell: () => bell }, { pressAt: v => { pressAt = v; } });
 
 /* ================= 音频：音乐 + 音效（Web Audio 实时合成） ================= */
 export const AU = { ctx: null, playing: false, step: 0, next: 0, timer: null };
 export let pressAt = 0;   // 最近一次“按下按钮就播放按键音”的时间
+/* iPad / iPhone（Safari 16.4+）的音频会话：只在游戏自己放音乐（背景音乐、摇滚医生）时用 playback；
+   其余时间用 ambient——按键音和别的 App（Apple Music 等）混在一起放，不会每点一下就把对方的音乐打断 */
+let sessionType = "";
+export function audioMode() {
+  const want = (AU.playing && cfg.music > 0) || AU.rhythm ? "playback" : "ambient";
+  if (want === sessionType) return; sessionType = want;
+  try { if (navigator.audioSession) navigator.audioSession.type = want; } catch (e) {}
+}
 /* 唤醒音频引擎。resume 失败（iOS 从后台回来常见）就记下来，等下一次点屏幕时重建 */
 export function wakeAudio(gesture) {
   const c = AU.ctx; if (!c) return;

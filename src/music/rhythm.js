@@ -10,7 +10,7 @@
  * - 每首曲子有前奏 → 渐强 → 高潮 → 间奏 → 第二次高潮的结构。曲子全部原创。 */
 import { reg } from "../core/registry.js";
 import { cfg } from "../core/state.js";
-import { AU, ensureAudio, mtof } from "./engine.js";
+import { AU, audioMode, ensureAudio, mtof } from "./engine.js";
 import { SAMPLES, SAMPLE_MIDI } from "./samples.js";
 
 reg({ rhyFloor: () => rhyFloor, rhyPress: () => rhyPress, rhyLoad: () => rhyLoad, rhyReady: () => rhyReady, RHY: () => RHY, RHY_TRACKS: () => RHY_TRACKS, rhyStart: () => rhyStart, rhyStop: () => rhyStop, rhyLevel: () => rhyLevel, heardNow: () => heardNow, heardAt: () => heardAt, rhyClicks: () => rhyClicks, rhyHit: () => rhyHit, rhyRender: () => rhyRender });
@@ -90,7 +90,7 @@ export function rhyLevel(lv) {
 }
 export function rhyStart(track, onEnd) {
   if (!ensureAudio()) return null;
-  rhyStop(true);
+  rhyStop(true); AU.rhythm = true; audioMode();
   const c = AU.ctx, b = makeBus(); Object.assign(RHY, b);
   RHY.track = track; RHY.beat = 60 / track.bpm; RHY.d16 = RHY.beat / 4; RHY.level = 0; RHY.combo = 0; RHY.heat = 0; RHY.floors = []; RHY.onEnd = onEnd;
   RHY.t0 = c.currentTime + 0.35 + 4 * RHY.beat; RHY.step = 0; RHY.next = RHY.t0; RHY.total = track.bars * 16;
@@ -105,6 +105,7 @@ function sched() {
   if (RHY.step >= RHY.total && c.currentTime > RHY.endT + 1.2) { const f = RHY.onEnd; RHY.onEnd = null; clearInterval(RHY.timer); RHY.timer = 0; if (f) f(); }
 }
 export function rhyStop(quiet) {
+  if (AU.rhythm) { AU.rhythm = false; audioMode(); }
   if (RHY.timer) clearInterval(RHY.timer); RHY.timer = 0; RHY.onEnd = null; RHY.track = null;
   const c = AU.ctx, bus = RHY.bus, comp = RHY.comp; RHY.bus = null; RHY.layers = []; RHY.duck = null; RHY.an = null;
   if (c && bus) { try { bus.gain.cancelScheduledValues(c.currentTime); bus.gain.setTargetAtTime(0.0001, c.currentTime, quiet ? 0.01 : 0.1); setTimeout(() => { try { bus.disconnect(); comp.disconnect(); } catch (e) {} }, quiet ? 150 : 900); } catch (e) {} }

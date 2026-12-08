@@ -94,7 +94,7 @@ export function settings() {
     }
     cfg.track = +b.dataset.i; save(); startMusic();
   });
-  $("#vm").oninput = e => { cfg.music = +e.target.value; $("#vmo").textContent = Math.round(cfg.music * 100); if (AU.ctx && AU.playing) AU.music.gain.setTargetAtTime(cfg.music, AU.ctx.currentTime, 0.05); save(); };
+  $("#vm").oninput = e => { cfg.music = +e.target.value; $("#vmo").textContent = Math.round(cfg.music * 100); if (AU.ctx && AU.playing) AU.music.gain.setTargetAtTime(cfg.music, AU.ctx.currentTime, 0.05); PG.audioMode(); save(); };
   { const box = $("#ecoSec");
     if (box) {
       const refresh = () => { const on = PG.ECO_ITEMS.filter(([k]) => cfg.ecoOpts[k] !== 0).length, sm = box.querySelector("summary"); if (sm) sm.firstChild.textContent = TT(`细调省电项目 · ${on} / ${PG.ECO_ITEMS.length} 项开着`, `Fine-tune power saving · ${on} / ${PG.ECO_ITEMS.length} on`) + (cfg.eco ? "" : TT("（省电模式关着，这些暂不生效）", " (power saving is off — not in effect)")); };
